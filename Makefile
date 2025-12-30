@@ -42,11 +42,16 @@ endif
 
 all: $(TARGET)
 
-$(TARGET): $(SOURCES) P5c.h stb_image.h
+# P5c header files (modularized)
+P5C_HEADERS := P5c.h P5c_platform.h P5c_types.h P5c_math.h P5c_path.h \
+               P5c_globals.h P5c_input.h P5c_graphics.h P5c_image.h \
+               P5c_text.h P5c_window.h P5c_main.h stb_image.h
+
+$(TARGET): $(SOURCES) $(P5C_HEADERS)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SOURCES) -o $(TARGET) $(LDFLAGS) $(LIBS)
 
 # Build pong example
-pong: pong.cpp P5c.h stb_image.h
+pong: pong.cpp $(P5C_HEADERS)
 ifeq ($(UNAME_S),Windows)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) pong.cpp -o pong.exe $(LDFLAGS) $(LIBS)
 else

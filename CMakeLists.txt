@@ -1,10 +1,27 @@
 cmake_minimum_required(VERSION 3.8)
-project(untitled)
+project(P5c)
 
 set(CMAKE_CXX_STANDARD 11)
 
-set(SOURCE_FILES main.cpp P5c.h cat.png die.png README.md sun.png)
-add_executable(untitled ${SOURCE_FILES})
+# P5c modular header files
+set(P5C_HEADERS
+    P5c.h
+    P5c_platform.h
+    P5c_types.h
+    P5c_math.h
+    P5c_path.h
+    P5c_globals.h
+    P5c_input.h
+    P5c_graphics.h
+    P5c_image.h
+    P5c_text.h
+    P5c_window.h
+    P5c_main.h
+    stb_image.h
+)
+
+set(SOURCE_FILES main.cpp ${P5C_HEADERS})
+add_executable(p5c_app ${SOURCE_FILES})
 
 find_package(OpenGL REQUIRED)
 find_package(GLUT REQUIRED)
@@ -18,4 +35,4 @@ FIND_LIBRARY(ILU_LIBRARIES NAMES ILU PATH_SUFFIXES lib64 lib lib32 DOC "The file
 
 include_directories(${OPENGL_INCLUDE_DIRS}  ${GLUT_INCLUDE_DIRS} ${LIBPNG_INCLUDE_DIRS} ${IL_INCLUDE_DIRS})
 
-target_link_libraries(untitled ${OPENGL_LIBRARIES} ${GLUT_LIBRARY} ${LIBPNG_LIBRARIES} ${IL_LIBRARIES} ${ILU_LIBRARIES} ${ILUT_LIBRARIES})
+target_link_libraries(p5c_app ${OPENGL_LIBRARIES} ${GLUT_LIBRARY} ${LIBPNG_LIBRARIES} ${IL_LIBRARIES} ${ILU_LIBRARIES} ${ILUT_LIBRARIES})

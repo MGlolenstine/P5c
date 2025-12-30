@@ -1,6 +1,9 @@
-#include "P5c.h"
+#include "p5c.h"
+
+// Forward declarations
+void setup();
+void draw();
 void KeyPressed();
-void scoreOut();
 
 PVector pos;
 class Player{
@@ -57,8 +60,7 @@ int counter = 0;
 
 void setup(){
     size(1920, 1080);
-    setKeyPressed(KeyPressed);
-    pos.set(width/2, height/2);
+    pos.set(p5c_width()/2, p5c_height()/2);
     float rn = random(2);
     if(rn < 0.5) {
         vel.set(5, 2);
@@ -69,21 +71,21 @@ void setup(){
     }else if(rn < 2.0){
         vel.set(-5, -2);
     }
-    p1 = new Player(15, height/2-75, 15, 150);
-    p2 = new Player(width-15, height/2-75, -15, 150);
+    p1 = new Player(15, p5c_height()/2-75, 15, 150);
+    p2 = new Player(p5c_width()-15, p5c_height()/2-75, -15, 150);
 }
 
 void draw(){
     background(51);
     if(state == 0){
-        text(const_cast<char *>("Press space to start the game"), width / 3, height / 2);
+        text(const_cast<char *>("Press space to start the game"), p5c_width() / 3, p5c_height() / 2);
         return;
     }
     if(state == 1){
         if(curtime == 0){
             counter = 0;
             curtime = millis();
-            text("3", width/2, height/2);
+            text("3"_s, p5c_width()/2, p5c_height()/2);
         }
         if(curtime+1000 <= millis()){
             curtime = millis();
@@ -93,7 +95,7 @@ void draw(){
             state = 2;
             counter = 0;
         }else{
-            text(const_cast<char *>(std::to_string(3 - counter).c_str()), width / 2, height / 2);
+            text(const_cast<char *>(std::to_string(3 - counter).c_str()), p5c_width() / 2, p5c_height() / 2);
             return;
         }
     }
@@ -107,11 +109,11 @@ void draw(){
     if(p1->bounce()){
         vel.x = -vel.x;
     }
-    if(pos.x > width || pos.x < 0){
-        if(pos.x > width){
+    if(pos.x > p5c_width() || pos.x < 0){
+        if(pos.x > p5c_width()){
             p1->reset();
             p2->reset();
-            pos.set(width/2, height/2);
+            pos.set(p5c_width()/2, p5c_height()/2);
             float rn = random(2);
             state = 1;
             if(rn < 0.5) {
@@ -128,7 +130,7 @@ void draw(){
         if(pos.x < 0){
             p1->reset();
             p2->reset();
-            pos.set(width/2, height/2);
+            pos.set(p5c_width()/2, p5c_height()/2);
             float rn = random(2);
             state = 1;
             if(rn < 0.5) {
@@ -144,36 +146,35 @@ void draw(){
         }
         vel.x = -vel.x;
     }
-    if(pos.y > height || pos.y < 0){
+    if(pos.y > p5c_height() || pos.y < 0){
         vel.y = -vel.y;
     }
     text(const_cast<char *>(std::to_string(p1->score).c_str()), 20, 20);
-    text(const_cast<char *>(std::to_string(p2->score).c_str()), width-20, 20);
+    text(const_cast<char *>(std::to_string(p2->score).c_str()), p5c_width()-20, 20);
 }
 
 void KeyPressed(){
     if(state == 0){
-        if(key == ' '){
+        if(p5c_key() == ' '){
             state = 1;
         }
     }else if(state == 2) {
-        if (key == 'w') {
+        if (p5c_key() == 'w') {
             p1->move(15);
         }
-        if (key == 's') {
+        if (p5c_key() == 's') {
             p1->move(-15);
         }
-        if (key == 'i') {
+        if (p5c_key() == 'i') {
             p2->move(15);
         }
-        if (key == 'k') {
+        if (p5c_key() == 'k') {
             p2->move(-15);
         }
     }
 }
 
-// Required callback stubs (not used in this example)
-void mousePressed() {}
-void mouseReleased() {}
-void keyPressed() {}
-void keyReleased() {}
+int main() {
+    p5c_run(setup, draw, nullptr, nullptr, KeyPressed, nullptr);
+    return 0;
+}
