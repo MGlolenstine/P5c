@@ -421,14 +421,17 @@ public:
 
     PString &operator=(const char *tmp) {
         text = (std::string(tmp));
+        return *this;
     }
 
     PString &operator=(int tmp) {
         text = (std::to_string(tmp));
+        return *this;
     }
 
     PString &operator=(float tmp) {
         text = (std::to_string(tmp));
+        return *this;
     }
 
     PString &operator=(char tmp) {
@@ -437,18 +440,22 @@ public:
         std::string str = os.str();
         text = str;
         //text = (std::to_string(tmp));
+        return *this;
     }
 
     PString &operator=(double tmp) {
         text = (std::to_string(tmp));
+        return *this;
     }
 
     PString &operator=(std::string tmp) {
         text = (std::move(tmp));
+        return *this;
     }
 
     PString &operator=(const PString &tmp) {
         text = tmp.text;
+        return *this;
     }
 
     PString &operator=(bool tmp) {
@@ -457,6 +464,7 @@ public:
         } else {
             text = ("False");
         }
+        return *this;
     }
 
     std::string getText() {
@@ -1022,6 +1030,7 @@ bool endsWith(const char string[], const char check[]) {
         }
         return true;
     }
+    return false;
 }
 
 bool startsWith(const char string[], const char check[]) {
@@ -1034,6 +1043,7 @@ bool startsWith(const char string[], const char check[]) {
         }
         return true;
     }
+    return false;
 }
 
 float noise(double x) {
