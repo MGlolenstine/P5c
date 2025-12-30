@@ -51,11 +51,11 @@ $(TARGET): $(SOURCES) $(P5C_HEADERS)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SOURCES) -o $(TARGET) $(LDFLAGS) $(LIBS)
 
 # Build pong example
-pong: pong.cpp $(P5C_HEADERS)
+pong: examples/pong.cpp $(P5C_HEADERS)
 ifeq ($(UNAME_S),Windows)
-	$(CXX) $(CXXFLAGS) $(INCLUDES) pong.cpp -o pong.exe $(LDFLAGS) $(LIBS)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) examples/pong.cpp -o pong.exe $(LDFLAGS) $(LIBS)
 else
-	$(CXX) $(CXXFLAGS) $(INCLUDES) pong.cpp -o pong $(LDFLAGS) $(LIBS)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) examples/pong.cpp -o pong $(LDFLAGS) $(LIBS)
 endif
 
 clean:
