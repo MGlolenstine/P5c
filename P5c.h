@@ -1,28 +1,64 @@
 //
 // Created by notyours on 10/24/17.
+// Updated for cross-platform compatibility (Linux, Windows, macOS)
 //
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunused-parameter"
-#pragma clang diagnostic ignored "-Wreturn-stack-address"
-#pragma ide diagnostic ignored "OCUnusedGlobalDeclarationInspection"
-#pragma clang diagnostic ignored "-Wmissing-noreturn"
-#pragma weak keyPressed
-#pragma weak keyReleased
-#pragma weak mouseClicked
-#pragma weak mouseReleased
-#pragma comment(lib, "glut32.lib")
 
 #ifndef P5C_H
 #define P5C_H
 
+// Platform detection
+#if defined(_WIN32) || defined(_WIN64)
+    #define P5C_PLATFORM_WINDOWS
+#elif defined(__APPLE__) && defined(__MACH__)
+    #define P5C_PLATFORM_MACOS
+#elif defined(__linux__)
+    #define P5C_PLATFORM_LINUX
+#else
+    #error "Unsupported platform"
+#endif
+
+// Compiler-specific warning suppressions
+#if defined(__clang__)
+    #pragma clang diagnostic push
+    #pragma clang diagnostic ignored "-Wunused-parameter"
+    #pragma clang diagnostic ignored "-Wreturn-stack-address"
+    #pragma clang diagnostic ignored "-Wmissing-noreturn"
+    #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(__GNUC__)
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Wunused-parameter"
+    #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+    #pragma warning(push)
+    #pragma warning(disable: 4100) // unreferenced formal parameter
+    #pragma warning(disable: 4996) // deprecated functions
+#endif
+
+// Weak symbol support
+#if defined(__GNUC__) || defined(__clang__)
+    #define P5C_WEAK __attribute__((weak))
+#else
+    #define P5C_WEAK
+#endif
+
+// Windows-specific setup
+#ifdef P5C_PLATFORM_WINDOWS
+    #define NOMINMAX
+    #define WIN32_LEAN_AND_MEAN
+    #include <windows.h>
+    #pragma comment(lib, "freeglut.lib")
+    #pragma comment(lib, "opengl32.lib")
+    #pragma comment(lib, "glu32.lib")
+    #pragma comment(lib, "DevIL.lib")
+    #pragma comment(lib, "ILU.lib")
+    #pragma comment(lib, "ILUT.lib")
+#endif
+
 const int CLOSE = 1;
 const int P3D = 1;
 
+// Standard includes
 #include <chrono>
-#include <GL/freeglut.h>
-#include <GL/freeglut_std.h>
-#include <GL/freeglut_ext.h>
 #include <cmath>
 #include <iostream>
 #include <fstream>
@@ -30,32 +66,70 @@ const int P3D = 1;
 #include <utility>
 #include <vector>
 #include <cstdlib>
-#include <malloc.h>
-#include <unistd.h>
-#include <sys/param.h>
-#include <libgen.h>
-#include <IL/il.h>
-#include <IL/ilu.h>
-#include <IL/ilut.h>
 #include <sstream>
 #include <algorithm>
 #include <random>
+#include <string>
+
+// Platform-specific includes
+#ifdef P5C_PLATFORM_WINDOWS
+    #include <direct.h>  // _getcwd
+    #define getcwd _getcwd
+#elif defined(P5C_PLATFORM_MACOS)
+    #include <unistd.h>  // getcwd, readlink
+    #include <mach-o/dyld.h>  // _NSGetExecutablePath
+    #include <limits.h>  // PATH_MAX
+#else
+    #include <unistd.h>  // getcwd, readlink
+    #include <linux/limits.h>  // PATH_MAX on Linux
+#endif
+
+// OpenGL and GLUT includes
+#ifdef P5C_PLATFORM_MACOS
+    #include <OpenGL/gl.h>
+    #include <OpenGL/glu.h>
+    #include <GLUT/glut.h>
+#else
+    #include <GL/freeglut.h>
+    #include <GL/freeglut_std.h>
+    #include <GL/freeglut_ext.h>
+#endif
+
+// stb_image for cross-platform image loading (header-only, no external dependencies)
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
 
 // Functions
 
 //TODO: Fix text coloring - only 0 or 255 atm
 
-void setup() __attribute__((weak));
+// Forward declarations for user-defined callbacks (use function pointers for cross-platform support)
+typedef void (*P5cCallback)();
 
-void draw() __attribute__((weak));
+// Internal storage for callbacks
+static P5cCallback p5c_setup_callback = nullptr;
+static P5cCallback p5c_draw_callback = nullptr;
+static P5cCallback p5c_mousePressed_callback = nullptr;
+static P5cCallback p5c_mouseReleased_callback = nullptr;
+static P5cCallback p5c_keyPressed_callback = nullptr;
+static P5cCallback p5c_keyReleased_callback = nullptr;
 
-void mousePressed() __attribute__((weak));
+// Functions to set callbacks
+inline void setSetup(P5cCallback cb) { p5c_setup_callback = cb; }
+inline void setDraw(P5cCallback cb) { p5c_draw_callback = cb; }
+inline void setMousePressed(P5cCallback cb) { p5c_mousePressed_callback = cb; }
+inline void setMouseReleased(P5cCallback cb) { p5c_mouseReleased_callback = cb; }
+inline void setKeyPressed(P5cCallback cb) { p5c_keyPressed_callback = cb; }
+inline void setKeyReleased(P5cCallback cb) { p5c_keyReleased_callback = cb; }
 
-void mouseReleased() __attribute__((weak));
-
-void keyPressed() __attribute__((weak));
-
-void keyReleased() __attribute__((weak));
+// Forward declarations for user-defined functions
+// Users should define these in their code (setup and draw are required)
+void setup();
+void draw();
+void mousePressed();
+void mouseReleased();
+void keyPressed();
+void keyReleased();
 
 void KeyPressed();
 
@@ -113,9 +187,6 @@ void println(PString str);
 
 PString operator "" s(const char *text, std::size_t len);
 
-#pragma clang diagnostic push
-#pragma ide diagnostic ignored "OCDFAInspection"
-
 // Classes
 class Color {
 public:
@@ -152,8 +223,6 @@ public:
         a = a_;
     }
 };
-
-#pragma clang diagnostic pop
 
 class PVector {
 public:
@@ -271,13 +340,22 @@ public:
     }
 
     void flip() {
-        ilBindImage(imgName);
+        // Read the current texture data from OpenGL
+        glBindTexture(GL_TEXTURE_2D, imgName);
+        std::vector<unsigned char> data(width * height * 4);
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, data.data());
+
+        // Flip the image vertically
+        std::vector<unsigned char> flipped(width * height * 4);
+        int rowSize = width * 4;
+        for (int y = 0; y < height; y++) {
+            memcpy(&flipped[y * rowSize], &data[(height - 1 - y) * rowSize], rowSize);
+        }
+
+        // Upload the flipped data back to OpenGL
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glBindTexture(GL_TEXTURE_2D, imgName);
-        ilConvertImage(IL_RGBA, IL_UNSIGNED_BYTE);
-        iluFlipImage();
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, IL_RGBA, GL_UNSIGNED_BYTE, ilGetData());
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, flipped.data());
     }
 
     void empty() {
@@ -456,11 +534,28 @@ PImage read_png_file1(char name[]);
 
 float noiseCalc(double x, double y, int nbOctave);
 
+// Helper to call setup - uses callback if set, otherwise calls user-defined function
+inline void p5c_call_setup() {
+    if (p5c_setup_callback) {
+        p5c_setup_callback();
+    } else {
+        setup();
+    }
+}
+
+// Helper to call draw - uses callback if set, otherwise calls user-defined function
+inline void p5c_call_draw() {
+    if (p5c_draw_callback) {
+        p5c_draw_callback();
+    } else {
+        draw();
+    }
+}
+
 int main() {
-    ilInit();
-    iluInit();
-    ilutInit();
-    ilutRenderer(ILUT_OPENGL);
+    // stb_image: flip images vertically to match OpenGL texture coordinates
+    stbi_set_flip_vertically_on_load(true);
+
     strokeCol = Color(0, 0, 0, 255);
     fillCol = Color(255, 255, 255, 255);
     lastver = PVector(0, 0, 0);
@@ -468,9 +563,7 @@ int main() {
     currentTime = (std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()));
     srand(static_cast<unsigned int>(time(nullptr)));
-    if (setup) {
-        setup();
-    }
+    p5c_call_setup();
     glutMainLoop();
 }
 
@@ -502,18 +595,38 @@ void size(int w_, int h_, int mode = -1) {
     glutDisplayFunc(display);
 }
 
+// Helper to call mousePressed - uses callback if set, otherwise calls user-defined function
+inline void p5c_call_mousePressed() {
+    if (p5c_mousePressed_callback) { p5c_mousePressed_callback(); }
+    else { mousePressed(); }
+}
+
+// Helper to call mouseReleased - uses callback if set, otherwise calls user-defined function
+inline void p5c_call_mouseReleased() {
+    if (p5c_mouseReleased_callback) { p5c_mouseReleased_callback(); }
+    else { mouseReleased(); }
+}
+
+// Helper to call keyPressed - uses callback if set, otherwise calls user-defined function
+inline void p5c_call_keyPressed() {
+    if (p5c_keyPressed_callback) { p5c_keyPressed_callback(); }
+    else { keyPressed(); }
+}
+
+// Helper to call keyReleased - uses callback if set, otherwise calls user-defined function
+inline void p5c_call_keyReleased() {
+    if (p5c_keyReleased_callback) { p5c_keyReleased_callback(); }
+    else { keyReleased(); }
+}
+
 void handleMousePress(int button, int state, int x, int y) {
     mouseX = x;
     mouseY = y;
     mouseButton = button;
     if (state == GLUT_DOWN) {
-        if (mousePressed) {
-            mousePressed();
-        }
+        p5c_call_mousePressed();
     } else {
-        if (mouseReleased) {
-            mouseReleased();
-        }
+        p5c_call_mouseReleased();
     }
 }
 
@@ -525,17 +638,13 @@ void handleMousePos(int x, int y) {
 void handleKeypress(unsigned char input, int x, int y) {
     key = (char)input;
     keyCode = input;
-    if (keyPressed) {
-        keyPressed();
-    }
+    p5c_call_keyPressed();
 }
 
 void handleKeyrelease(unsigned char input, int x, int y) {
     key = input;
     keyCode = input;
-    if (keyReleased) {
-        keyReleased();
-    }
+    p5c_call_keyReleased();
 }
 
 void handleResize(int w, int h) {
@@ -575,9 +684,7 @@ void display() {
             currentTime = std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::system_clock::now().time_since_epoch());
             glMatrixMode(GL_MODELVIEW);
-            if (draw) {
-                draw();
-            }
+            p5c_call_draw();
             glFlush();
             glutPostRedisplay();
             break;
@@ -773,27 +880,27 @@ void image(PImage img, int x, int y, int w = -1, int h = -1) {
 }
 
 PImage loadImage(const char url[]) {
-    std::string s = url;
-    bool loaded = ilLoadImage(s.c_str());
+    int w, h, channels;
+    unsigned char* data = stbi_load(url, &w, &h, &channels, STBI_rgb_alpha);
 
-    if (!loaded) {
-        puts("Not loaded!");
-        std::cout << ilGetError() << std::endl;
-        std::cout << "Error: " << iluErrorString(ilGetError()) << std::endl;
+    if (!data) {
+        std::cout << "Failed to load image: " << url << std::endl;
+        std::cout << "Error: " << stbi_failure_reason() << std::endl;
         return PImage();
     }
+
     GLuint textureName;
-    GLsizei w = ilGetInteger(IL_IMAGE_WIDTH);
-    GLsizei h = ilGetInteger(IL_IMAGE_HEIGHT);
     PImage img = PImage(w, h);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glGenTextures(1, &textureName);
     glBindTexture(GL_TEXTURE_2D, textureName);
-    ilConvertImage(IL_RGBA, IL_UNSIGNED_BYTE);
-    iluFlipImage();
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, IL_RGBA, GL_UNSIGNED_BYTE, ilGetData()); // send the texture data
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     img.imgName = textureName;
+
+    stbi_image_free(data);
     return img;
 }
 
@@ -1053,9 +1160,75 @@ float noiseCalc(double x, double y, int nbOctave) {
     }
     return tmp;
 }
-// Placeholders
-// Classes
 
+// Cross-platform path utilities implementation
+inline std::string getExecutablePath() {
+#ifdef P5C_PLATFORM_WINDOWS
+    char buffer[MAX_PATH];
+    GetModuleFileNameA(NULL, buffer, MAX_PATH);
+    return std::string(buffer);
+#elif defined(P5C_PLATFORM_MACOS)
+    char buffer[1024];
+    uint32_t size = sizeof(buffer);
+    if (_NSGetExecutablePath(buffer, &size) == 0) {
+        char realPath[PATH_MAX];
+        if (realpath(buffer, realPath)) {
+            return std::string(realPath);
+        }
+        return std::string(buffer);
+    }
+    return "";
+#elif defined(P5C_PLATFORM_LINUX)
+    char buffer[1024];
+    ssize_t len = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+    if (len != -1) {
+        buffer[len] = '\0';
+        return std::string(buffer);
+    }
+    return "";
+#else
+    return "";
+#endif
+}
+
+inline std::string getPath() {
+    return getExecutablePath();
+}
+
+inline std::string getFolder(std::string fullPath) {
+    size_t pos = fullPath.find_last_of("/\\");
+    if (pos != std::string::npos) {
+        return fullPath.substr(0, pos);
+    }
+    return fullPath;
+}
+
+inline std::string sketchDirectory(const char input[] = "") {
+    std::string exePath = getExecutablePath();
+    std::string dir = getFolder(exePath);
+    if (input != nullptr && strlen(input) > 0) {
+        dir += "/";
+        dir += input;
+    }
+    return dir;
+}
+
+inline std::string dataDirectory(const char input[] = "") {
+    std::string dir = sketchDirectory("data");
+    if (input != nullptr && strlen(input) > 0) {
+        dir += "/";
+        dir += input;
+    }
+    return dir;
+}
 
 #endif //P5C_H
-#pragma clang diagnostic pop
+
+// Compiler-specific warning pop
+#if defined(__clang__)
+    #pragma clang diagnostic pop
+#elif defined(__GNUC__)
+    #pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+    #pragma warning(pop)
+#endif

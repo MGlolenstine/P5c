@@ -56,7 +56,7 @@ int curtime = 0;
 int counter = 0;
 
 void setup(){
-    size(800, 600);
+    size(1920, 1080);
     setKeyPressed(KeyPressed);
     pos.set(width/2, height/2);
     float rn = random(2);
@@ -171,3 +171,9 @@ void KeyPressed(){
         }
     }
 }
+
+// Required callback stubs (not used in this example)
+void mousePressed() {}
+void mouseReleased() {}
+void keyPressed() {}
+void keyReleased() {}

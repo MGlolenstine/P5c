@@ -31,3 +31,9 @@ void draw() {
         point(x, *(p+x));
     }
 }
+
+// Optional callbacks - provide empty implementations if not used
+void mousePressed() {}
+void mouseReleased() {}
+void keyPressed() {}
+void keyReleased() {}
